@@ -190,6 +190,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <button class="ghost" id="btnRefresh">刷新模型 / 余额</button>
         <button class="ghost" id="btnReload">重载账号文件</button>
         <button class="ghost" id="btnTokenRefresh" title="把 App 令牌续期 90 天（过期前自动也会续）">续期令牌</button>
+        <button class="ghost" id="btnClearCooldown" title="清掉账号池的冷却/失败计数（之后可立即重试）">清冷却</button>
         <button class="ghost" id="btnBrowserLogin">浏览器登录</button>
         <button class="primary" id="btnAdd">＋ 添加账号</button>
       </div>
@@ -725,6 +726,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(j.state){S.state=j.state; render();}
       toast(j.ok ? '账号文件已重新加载' : ('重载失败: ' + JSON.stringify(j.gateway||j.error||'')), j.ok?'ok':'err');
     }).catch(function(e){ b.disabled=false; b.textContent='重载账号文件'; toast('重载失败: '+e.message,'err'); });
+  });
+  $('#btnClearCooldown').addEventListener('click', function(){
+    var b = this; b.disabled = true; b.textContent = '清理中…';
+    api('/api/pool/reset_cooldown', {method:'POST', body: JSON.stringify({})}).then(function(j){
+      b.disabled = false; b.textContent = '清冷却';
+      var cc = j.cooling_cleared || 0, dc = j.dead_cleared || 0;
+      toast('已清冷却 ' + cc + ' 个' + (dc ? '，复活 ' + dc + ' 个' : ''), 'ok');
+      if (j.state) S.state = j.state;
+      loadState();
+    }).catch(function(e){ b.disabled = false; b.textContent = '清冷却'; toast('清冷却失败: ' + e.message, 'err'); });
   });
   $('#btnTokenRefresh').addEventListener('click', function(){
     var b = this; b.disabled = true; b.textContent = '续期中…';
