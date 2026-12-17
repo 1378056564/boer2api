@@ -695,6 +695,23 @@ class AccountPool:
                     n += 1
         return n
 
+    def reset_cooldown(self) -> dict:
+        """清掉所有账号的冷却（含失败计数），并复活 dead 账号。"""
+        cleared = 0
+        revived = 0
+        with self._lock:
+            now = time.time()
+            for a in self.accounts:
+                if a.cooldown_until > now:
+                    cleared += 1
+                a.cooldown_until = 0.0
+                a.fails_streak = 0
+                if a.dead:
+                    a.dead = False
+                    a.dead_reason = ""
+                    revived += 1
+        return {"cooling_cleared": cleared, "dead_cleared": revived}
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             items = [a.snapshot() for a in self.accounts]
@@ -1841,6 +1858,15 @@ def build_app(gw: Gateway) -> FastAPI:
         gw.reload_if_changed()
         res = await run_in_threadpool(gw.refresh_models_for_all, True)
         return {"ok": True, "result": res, "pool": gw.pool.snapshot()["count"]}
+
+    @app.post("/admin/reset_cooldown")
+    async def admin_reset_cooldown(req: Request):
+        if not gw._gateway_auth_ok(req):
+            return gw.auth_error()
+        res = gw.pool.reset_cooldown()
+        snap = gw.pool.snapshot()
+        return {"ok": True, **res,
+                "pool": {k: snap[k] for k in ("count", "alive", "ok", "cooling", "dead")}}
 
     @app.get("/v1/models")
     def list_models(req: Request):
