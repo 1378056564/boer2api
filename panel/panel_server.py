@@ -314,6 +314,21 @@ def api_refresh(req: Request):
         return {"ok": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
+@app.post("/panel/api/pool/reset_cooldown")
+def api_pool_reset_cooldown(req: Request):
+    deny = guard(req)
+    if deny:
+        return deny
+    try:
+        r = gw("POST", "/admin/reset_cooldown", timeout=20)
+        j = r.json() if r.content else {}
+    except Exception as e:
+        return JSONResponse(status_code=502, content={"ok": False, "error": f"{type(e).__name__}: {str(e)[:160]}"})
+    if r.status_code != 200:
+        return JSONResponse(status_code=r.status_code, content={"ok": False, "error": str(j)[:200]})
+    return {"ok": True, **j, "state": build_state()}
+
+
 @app.post("/panel/api/accounts")
 async def api_add_account(req: Request):
     deny = guard(req)
