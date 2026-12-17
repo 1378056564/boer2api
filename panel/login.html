@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>玻尔账号登录 · 玻尔2API</title>
+<style>
+:root{--bg:#0b0e15;--card:#131824;--line:#222b3f;--txt:#e8ecf4;--muted:#8792a8;--accent:#5b8cff;--ok:#37d67a;--err:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.55 "Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:26px 20px 40px}
+h1{font-size:20px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px;min-height:20px}
+#frameBox{background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line);height:560px}
+#login-frame{width:100%;height:100%;border:0;display:block}
+#done{margin-top:14px;padding:12px 14px;border-radius:10px;background:rgba(55,214,122,.12);border:1px solid rgba(55,214,122,.45);color:var(--ok);font-weight:600}
+.hidden{display:none!important}
+details{margin-top:16px;color:var(--muted);font-size:12px}
+summary{cursor:pointer}
+textarea{width:100%;min-height:70px;margin-top:8px;background:#0f131d;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-family:ui-monospace,monospace;font-size:12px}
+button{margin-top:8px;padding:8px 14px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>玻尔账号登录</h1>
+  <p class="sub" id="sub">正在加载玻尔官方登录页…</p>
+  <div id="frameBox"><iframe id="login-frame" allow="clipboard-write; clipboard-read" title="玻尔登录"></iframe></div>
+  <div id="done" class="hidden"></div>
+  <details>
+    <summary>登录页打不开 / 回调被拦截？点此手动粘贴 brmToken</summary>
+    <textarea id="manual-token" placeholder="粘贴 eyJhbGci... 或 brmToken=..."></textarea>
+    <button id="manual-btn" type="button">提交</button>
+  </details>
+</div>
+<script>
+(function(){
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  var state = q.get('state') || '';
+  var origin = location.origin;
+  var frame = document.getElementById('login-frame');
+  var done = false;
+  function $(id){ return document.getElementById(id); }
+  function show(msg){ $('sub').textContent = msg; }
+  if (!state){ show('缺少 state 参数，请回到控制台重新点「浏览器登录」。'); return; }
+  var params = new URLSearchParams({
+    business: 'Bohrium', channel: 'scix-desktop', lang: 'zh-cn',
+    parent_origin: origin, redirect: origin + '/panel/', hls: '1',
+    client_capabilities: 'edu_org_login,carsi_login', _t: String(Date.now())
+  });
+  frame.src = 'https://platform.bohrium.com/login?' + params.toString();
+  frame.addEventListener('load', function(){ if (!done && $('sub').textContent.indexOf('正在校验') < 0) show('请在上方玻尔登录页完成登录（扫码 / 手机号等），登录后自动添加账号…'); });
+  function markDone(account){
+    done = true;
+    $('done').textContent = '✓ 登录成功：' + (account || '账号已添加') + '（可以关闭本页）';
+    $('done').classList.remove('hidden');
+    show('');
+    try { if (window.opener) window.opener.postMessage({type:'bohrium-login-done', state: state}, origin); } catch(e) {}
+    setTimeout(function(){ try { window.close(); } catch(e) {} }, 1500);
+  }
+  function submit(tok){
+    if (done || !tok) return;
+    show('正在校验登录态并添加账号…');
+    fetch('/panel/api/login/accept', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({state: state, token: tok})})
+      .then(function(r){ return r.json().then(function(j){ return {status: r.status, j: j}; }); })
+      .then(function(res){
+        if (res.j && res.j.ok){ markDone(res.j.account); }
+        else { show('× ' + ((res.j && res.j.error) || ('HTTP ' + res.status))); }
+      })
+      .catch(function(e){ show('× 提交失败：' + e.message); });
+  }
+  window.addEventListener('message', function(ev){
+    if (ev.origin !== 'https://platform.bohrium.com') return;
+    var d = ev.data;
+    if (!d || typeof d !== 'object') return;
+    var cands = [d.token, d.brmToken, d.access_token, d['test-brmToken'],
+                 d.data && d.data.token, d.data && d.data.brmToken];
+    for (var i = 0; i < cands.length; i++){
+      var v = cands[i];
+      if (typeof v === 'string' && v.trim().length > 20){ submit(v.trim()); return; }
+    }
+  });
+  $('manual-btn').addEventListener('click', function(){ submit($('manual-token').value.trim()); });
+  setInterval(function(){
+    if (done) return;
+    fetch('/panel/api/login/poll?state=' + encodeURIComponent(state)).then(function(r){ return r.json(); }).then(function(j){
+      if (j && j.status === 'done'){ markDone(j.account); }
+    }).catch(function(){});
+  }, 3000);
+})();
+</script>
+</body>
+</html>
