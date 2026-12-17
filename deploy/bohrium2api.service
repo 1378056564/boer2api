@@ -1,0 +1,19 @@
+[Unit]
+Description=Bohrium2API - multi-account Bohrium model gateway pool
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/bohrium2api
+EnvironmentFile=/opt/bohrium2api/.env
+ExecStart=/opt/bohrium2api/venv/bin/python /opt/bohrium2api/bohrium2api.py --host 127.0.0.1 --port 8791 --accounts-file /opt/bohrium2api/bohrium_accounts.json --usage-log /opt/bohrium2api/usage.jsonl --timeout 600 --max-attempts 3
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/bohrium2api
+
+[Install]
+WantedBy=multi-user.target
