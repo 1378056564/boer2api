@@ -1,0 +1,20 @@
+[Unit]
+Description=Bohrium2API Panel - web console for the Bohrium2API account pool
+After=network-online.target bohrium2api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/bohrium2api
+EnvironmentFile=/opt/bohrium2api/.env
+Environment=PANEL_PORT=8793
+ExecStart=/opt/bohrium2api/venv/bin/python /opt/bohrium2api/panel_server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/bohrium2api
+
+[Install]
+WantedBy=multi-user.target
